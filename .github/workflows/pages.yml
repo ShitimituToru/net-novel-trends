@@ -18,7 +18,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Pages がまだ有効でない（非公開リポジトリなど）ときは、失敗にせず公開だけを飛ばす
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.c.outputs.enabled }}
+    steps:
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" --jq .build_type > /tmp/bt 2>/dev/null; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"; echo "Pages: $(cat /tmp/bt)"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GitHub Pages が有効になっていないため、公開を飛ばしました。"
+          fi
+
   build:
+    needs: check
+    if: needs.check.outputs.enabled == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -21,6 +21,10 @@ on:
         description: "集計済みの回も取り直す"
         type: boolean
         default: false
+  # .github/backfill-request.json を更新して push しても始められる（中身は上の入力と同じ項目）
+  push:
+    branches: [main]
+    paths: [".github/backfill-request.json"]
 
 permissions:
   contents: write
@@ -36,11 +40,37 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       years: ${{ steps.y.outputs.years }}
+      site: ${{ steps.y.outputs.site }}
+      kinds: ${{ steps.y.outputs.kinds }}
+      force: ${{ steps.y.outputs.force }}
     steps:
+      - uses: actions/checkout@v4
       - id: y
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_SITE: ${{ inputs.site }}
+          IN_FROM: ${{ inputs.from_year }}
+          IN_TO: ${{ inputs.to_year }}
+          IN_KINDS: ${{ inputs.kinds }}
+          IN_FORCE: ${{ inputs.force }}
         run: |
-          to="${{ inputs.to_year }}"; [ -z "$to" ] && to=$(TZ=Asia/Tokyo date +%Y)
-          echo "years=$(python3 -c "import json;print(json.dumps(list(range(int('${{ inputs.from_year }}'), int('$to')+1))))")" >> "$GITHUB_OUTPUT"
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import datetime as dt, json, os, re
+          if os.environ["EVENT"] == "push":
+              r = json.load(open(".github/backfill-request.json"))
+          else:
+              r = {"site": os.environ["IN_SITE"], "from_year": os.environ["IN_FROM"], "to_year": os.environ["IN_TO"],
+                   "kinds": os.environ["IN_KINDS"], "force": os.environ["IN_FORCE"] == "true"}
+          this_year = (dt.datetime.utcnow() + dt.timedelta(hours=9)).year
+          a, b = int(r.get("from_year") or 2013), int(r.get("to_year") or this_year)
+          site = r.get("site") or "narou"
+          kinds = r.get("kinds") or "m,w"
+          assert re.fullmatch(r"[a-z0-9_]+", site) and re.fullmatch(r"[dwmq](,[dwmq])*", kinds)
+          print("years=" + json.dumps(list(range(a, b + 1))))
+          print("site=" + site)
+          print("kinds=" + kinds)
+          print("force=" + ("--force" if r.get("force") else ""))
+          PY
 
   fetch:
     needs: plan
@@ -59,14 +89,14 @@ jobs:
         with:
           python-version: "3.12"
       - name: 取り込み ${{ matrix.year }}
-        run: python -m ingest.run --site "${{ inputs.site }}" --year ${{ matrix.year }} --kinds "${{ inputs.kinds }}" ${{ inputs.force && '--force' || '' }}
+        run: python -m ingest.run --site "${{ needs.plan.outputs.site }}" --year ${{ matrix.year }} --kinds "${{ needs.plan.outputs.kinds }}" ${{ needs.plan.outputs.force }}
       - name: コミット
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data
           git diff --cached --quiet && exit 0
-          git commit -m "data: backfill ${{ inputs.site }} ${{ matrix.year }}"
+          git commit -m "data: backfill ${{ needs.plan.outputs.site }} ${{ matrix.year }}"
           for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
           exit 1
 
