@@ -1,0 +1,98 @@
+# 履歴の取り込み。月間（毎月1日）と週間（火曜日）を、年ごとのジョブに分けて1つずつ順に取る。
+# 日間の履歴は負荷が大きいので取らない。
+name: backfill
+
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "サイト（sites.json のキー）"
+        default: narou
+      from_year:
+        description: "最初の年"
+        default: "2013"
+      to_year:
+        description: "最後の年（空なら今年）"
+        default: ""
+      kinds:
+        description: "種類（m=月間, w=週間）"
+        default: "m,w"
+      force:
+        description: "集計済みの回も取り直す"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      years: ${{ steps.y.outputs.years }}
+    steps:
+      - id: y
+        run: |
+          to="${{ inputs.to_year }}"; [ -z "$to" ] && to=$(TZ=Asia/Tokyo date +%Y)
+          echo "years=$(python3 -c "import json;print(json.dumps(list(range(int('${{ inputs.from_year }}'), int('$to')+1))))")" >> "$GITHUB_OUTPUT"
+
+  fetch:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      max-parallel: 1   # リクエストを1本ずつにするため、年のジョブは同時に走らせない
+      fail-fast: false
+      matrix:
+        year: ${{ fromJSON(needs.plan.outputs.years) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 取り込み ${{ matrix.year }}
+        run: python -m ingest.run --site "${{ inputs.site }}" --year ${{ matrix.year }} --kinds "${{ inputs.kinds }}" ${{ inputs.force && '--force' || '' }}
+      - name: コミット
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet && exit 0
+          git commit -m "data: backfill ${{ inputs.site }} ${{ matrix.year }}"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1
+
+  build:
+    needs: fetch
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m aggregate.build
+      - name: コミット
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet && exit 0
+          git commit -m "data: rebuild after backfill"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1
+
+  deploy:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    uses: ./.github/workflows/pages.yml

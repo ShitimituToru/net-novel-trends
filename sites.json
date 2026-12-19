@@ -1,0 +1,24 @@
+{
+  "_note": "取り込み対象のサイト。enabled が true のものだけ取りに行く。なろう以外は、運営の了承（公式APIまたは利用規約での許可）が取れてからアダプタを書いて有効にする。",
+  "narou": {
+    "enabled": true,
+    "label": "小説家になろう",
+    "adapter": "ingest.narou:NarouAdapter",
+    "start": "2013-05-01",
+    "backfill_kinds": ["m", "w"],
+    "daily_kinds": ["d", "w", "m", "q"],
+    "source_note": "データ出典：なろうデベロッパー（小説家になろう）"
+  },
+  "kakuyomu": {
+    "enabled": false,
+    "label": "カクヨム",
+    "adapter": null,
+    "status": "運営の了承待ち"
+  },
+  "alphapolis": {
+    "enabled": false,
+    "label": "アルファポリス",
+    "adapter": null,
+    "status": "運営の了承待ち"
+  }
+}

@@ -1,0 +1,50 @@
+# 集計JSONと静的ページを GitHub Pages に出す。
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "data/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: ページを組み立てる（集計JSONだけを入れる）
+        run: |
+          mkdir -p _site/data
+          cp -r site/. _site/
+          # periods/ は中間の件数なので載せず、ダッシュボードが読むファイルだけを入れる
+          (cd data && find . -path '*/periods' -prune -o -name '*.json' -print) | while read -r f; do
+            mkdir -p "_site/data/$(dirname "$f")" && cp "data/$f" "_site/data/$f"
+          done
+          touch _site/.nojekyll
+          find _site -type f | sort
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ネット小説トレンド観測</title>
+<meta name="description" content="ネット小説のランキング上位作品について、ジャンル構成とキーワードの移り変わりを集計値で追う非商用の統計ページです。">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="viz-root">
+<header>
+  <h1>ネット小説トレンド観測</h1>
+  <p class="lead">ランキング上位300作品の<strong>ジャンル構成</strong>と<strong>キーワード</strong>が、2013年5月からどう移り変わってきたかを集計値で追います。</p>
+  <div class="controls" role="group" aria-label="表示の切り替え">
+    <label>サイト <select id="site"></select></label>
+    <span class="seg" id="kind" role="radiogroup" aria-label="ランキングの期間"></span>
+    <span class="updated" id="updated"></span>
+  </div>
+</header>
+
+<main>
+  <section class="card" id="sec-genre">
+    <div class="card-head">
+      <h2>ジャンル構成比の推移</h2>
+      <span class="seg small" id="genre-level" role="radiogroup" aria-label="ジャンルの粒度">
+        <button data-v="big_genre" aria-pressed="true">大ジャンル</button>
+        <button data-v="genre" aria-pressed="false">ジャンル</button>
+      </span>
+    </div>
+    <p class="desc">ランキングに入った作品のうち、各ジャンルの作品が占める割合（作品数ベース）。ジャンルで見るときは上位7つ以外を「その他」にまとめています。</p>
+    <div class="chart" id="chart-genre" role="img" aria-label="ジャンル構成比の積み上げ面グラフ"></div>
+    <p class="note js-note"></p>
+    <details><summary>表で見る</summary><div class="table-wrap" id="table-genre"></div></details>
+  </section>
+
+  <section class="card" id="sec-kw">
+    <h2>キーワード出現率の推移</h2>
+    <p class="desc">ランキングに入った作品のうち、そのキーワードを付けている作品の割合。全期間で多かった上位50語から選べます（最大8語）。「R15」「異世界転生」などの必須キーワードは下の別グラフで扱います。</p>
+    <div class="kw-picker" id="kw-picker" aria-label="キーワードを選ぶ"></div>
+    <div class="chart" id="chart-kw" role="img" aria-label="選んだキーワードの出現率の折れ線グラフ"></div>
+    <p class="note js-note"></p>
+  </section>
+
+  <section class="card" id="sec-rising">
+    <h2>急上昇キーワード</h2>
+    <p class="desc" id="rising-desc">直近12か月の出現率の平均と、その前の12か月の平均の差が大きい語。</p>
+    <div class="table-wrap" id="table-rising"></div>
+    <p class="note js-note"></p>
+  </section>
+
+  <section class="card" id="sec-flags">
+    <h2>異世界転生・転移の割合</h2>
+    <p class="desc">必須キーワード「異世界転生」「異世界転移」が付いた作品の割合。</p>
+    <div class="chart" id="chart-flags" role="img" aria-label="異世界転生・転移の割合の折れ線グラフ"></div>
+    <p class="note js-note"></p>
+    <details><summary>表で見る</summary><div class="table-wrap" id="table-flags"></div></details>
+  </section>
+
+  <section class="card" id="sec-missing">
+    <h2>取得できない作品の割合</h2>
+    <p class="desc">ランキングに載っていたものの、いま作品情報が返ってこない作品（削除・非公開・検索除外・R18への移動など）の割合。古い期間ほど高くなり、その分だけ集計に偏りが出ます。</p>
+    <div class="chart short" id="chart-missing" role="img" aria-label="取得できない作品の割合の折れ線グラフ"></div>
+  </section>
+
+  <section class="card about">
+    <h2>このページについて</h2>
+    <ul>
+      <li>非商用の統計分析です。公開しているのは集計した割合だけで、作品名・作者名・作品IDなど個々の作品のデータは載せていません。</li>
+      <li>ジャンル・キーワードは、ランキングの当時ではなく<strong>集計した時点の作品情報</strong>で数えています。作者が後から変えた場合や、2017年のジャンル再編より前の作品は、当時の値と違うことがあります。</li>
+      <li>キーワードは全角・半角などを揃えて（NFKC正規化）数えています。1回のランキングで3作品未満のキーワードは0として扱います。</li>
+      <li>日間ランキングは毎日の更新分だけを集計しています（履歴は月間と週間）。</li>
+      <li>毎日 7:30（日本時間）ごろに自動で更新します。<a href="https://github.com/ShitimituToru/net-novel-trends">ソースコードと保守状況</a></li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p id="source">データ出典：なろうデベロッパー（小説家になろう）</p>
+  <p>本サービスは株式会社ヒナプロジェクトが提供するものではありません。</p>
+  <p>「小説家になろう」は株式会社ヒナプロジェクトの登録商標です。</p>
+</footer>
+</div>
+</body>
+</html>
