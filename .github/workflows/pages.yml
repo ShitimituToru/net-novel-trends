@@ -43,6 +43,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 集計JSONを作り直す（periods/ から）
+        run: python -m aggregate.build
       - name: ページを組み立てる（集計JSONだけを入れる）
         run: |
           mkdir -p _site/data
