@@ -1,1 +1,1 @@
-{"site": "narou", "from_year": 2013, "to_year": null, "kinds": "m,w", "force": false, "requested": "2026-12-19 初回の履歴取り込み"}
+{"site": "narou", "from_year": 2025, "to_year": 2025, "kinds": "m,w", "force": false, "requested": "2026-12-19 2025年分の取り直し（初回は取得元から403が返り失敗）"}
